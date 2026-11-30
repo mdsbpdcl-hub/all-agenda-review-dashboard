@@ -27,7 +27,9 @@ const CFG = {
     'pmsg_ula':      ['1aSsrArGFTplJsWZL5HAjoiAPgsjSQU3Vyd7F51uXxDM', ['CMDDashboard', 'Inspections']],
     'pss_projects':  ['1K6Mh4wfoJEW5IcSAaDc9YF0xN5WqGKFy_y_JQONvGdU', ['RDSSPSS', 'StatePlanPSS']],
     'offgrid':       ['1ZSyBMvGlivLk3sk5WBIjpQqhEhjIwSnkjaUHTVSUXG4', []],
-    'cmd_cell':      ['1ykQTXA207fqsz3Tc_9tKF1xWN0FkoP0vnzGt3zua8Ek', []]
+    'cmd_cell':      ['1ykQTXA207fqsz3Tc_9tKF1xWN0FkoP0vnzGt3zua8Ek', []],
+    // Location Master (this sheet): new or renamed units and the EEE / AEE / JEE names come from here
+    'master':        ['1SEZbKHGZhO8Yc5A-6wvomph_fbmuagYvLcQhSwDhjXU', ['Circle', 'Division', 'Subdivision', 'Section', 'District']]
   },
   DM_FEEDBACK: ['18aCnpOGBAnBOGtDLhHGS6v4woMWccmTAmvRL7xYVOeg', 'Issues'],
   // name saved in the repo: [Drive file id, file name]  (JSON files your other scripts update every day;

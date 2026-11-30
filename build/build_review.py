@@ -137,6 +137,34 @@ if os.path.exists(_eee):
             L.insert(0, dict(p='EEE', n=n, m=txt(e.get('mobile')), s=''))
         elif not cur:
             L.insert(0, dict(p='EEE', n=n, m=txt(e.get('mobile')), s=''))
+# Officers from the live Location Master sheet (Division / Subdivision / Section tabs) - these win where filled
+def _mtab(T, name):
+    rows = T.get(name) or []
+    if not rows: return []
+    h = [str(x).strip() for x in rows[0]]
+    return [dict(zip(h, [('' if v is None else str(v).strip()) for v in r] + [''] * len(h))) for r in rows[1:] if r and r[0]]
+_MT = None
+for _f in (os.path.join(BASE, 'data', 'master.json'), os.path.join(BASE, 'fallback', 'master.json')):
+    if os.path.exists(_f):
+        try: _MT = json.load(open(_f, encoding='utf-8')); break
+        except Exception: pass
+def _set_off(uid, post, name, mob, status):
+    L = OFF[uid]; prev = [o for o in L if o['p'] == post]
+    st = (status or '').lower()
+    if not name and st != 'vacant': return False          # nothing in the master: keep the old lists
+    m = re.sub(r'\.0$', '', txt(mob)) or (prev[0]['m'] if prev and name and prev[0]['n'] != 'Vacant' else '')
+    for o in prev: L.remove(o)
+    L.insert(0, dict(p=post, n=name if name and st != 'vacant' else 'Vacant', m=m if st != 'vacant' else '', s='Addl. charge' if 'addl' in st else ''))
+    return True
+MCOUNT = collections.Counter()
+if _MT:
+    for r in _mtab(_MT, 'Division'):
+        if r['Master ID'].startswith('DV-') and _set_off(r['Master ID'], 'EEE', r.get('EEE Name'), r.get('EEE Mobile'), 'Filled' if r.get('EEE Name') else ''): MCOUNT['EEE'] += 1
+    for r in _mtab(_MT, 'Subdivision'):
+        if r['Master ID'].startswith('SD-') and _set_off(r['Master ID'], 'AEE', r.get('AEE Name'), r.get('AEE Mobile (official)'), r.get('AEE Post Status')): MCOUNT['AEE'] += 1
+    for r in _mtab(_MT, 'Section'):
+        if r['Master ID'].startswith('SE-') and _set_off(r['Master ID'], 'JEE', r.get('JEE Name'), r.get('JEE Contact No.'), r.get('JEE Post Status')): MCOUNT['JEE'] += 1
+print('officers from the master sheet', dict(MCOUNT))
 OFF = {k: v[:3] for k, v in OFF.items()}
 
 def jin(name):

@@ -15,6 +15,7 @@ for k in nfms rdss; do
   curl -sf "$url" -o "ext/${k}_latest.json" && cp "ext/${k}_latest.json" "fallback/${k}_latest.json" || cp "fallback/${k}_latest.json" "ext/${k}_latest.json"
 done
 if [ -f ../docs/news/clips.json ]; then python3 news_index.py; else cp ../docs/news/news_index.json news/news_index.json; fi
+python3 sync_master.py
 python3 build_review.py
 cp review.json ../docs/review.json
 for f in data_in/*.json; do n=$(basename "$f"); [ "$n" = dm_feedback.json ] && continue; cp "$f" "fallback/$n"; done
