@@ -1,4 +1,4 @@
-"""Bring master.json up to date from the live Location Master sheet (saved by the updater as data/master.json).
+"""Make master_live.json: master.json brought up to date from the live Location Master sheet (saved by the updater as data/master.json).
 
 New circles, divisions, sub-divisions and sections are added; names and parents follow the sheet; old names
 are kept as other spellings so the agenda sheets still match. Run before build_review.py. If the sheet copy is
@@ -89,5 +89,5 @@ for r in tab('District'):
     if r['Master ID'].startswith('DT-') and r.get('Standard Name (LGD)'):
         M['districts'][r['Master ID']] = r['Standard Name (LGD)']
 
-json.dump(M, open(os.path.join(BASE, 'master.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+json.dump(M, open(os.path.join(BASE, 'master_live.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
 print('master synced from the sheet: %(new)s new, %(circles)s circles, %(divisions)s divisions, %(subdivs)s sub-divisions, %(sections)s sections changed' % ch)

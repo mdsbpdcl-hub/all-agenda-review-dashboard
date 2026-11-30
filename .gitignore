@@ -7,3 +7,4 @@ build/review.json
 build/fetch_report.json
 build/__pycache__/
 docs/news.new/
+build/master_live.json

@@ -5,7 +5,8 @@ BASE = os.environ.get('AAR_BASE') or os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, BASE)
 from norm import key
 
-M = json.load(open(os.path.join(BASE, 'master.json')))
+_LIVE = os.path.join(BASE, 'master_live.json')   # made by sync_master.py from the live sheet; else the frozen copy
+M = json.load(open(_LIVE if os.path.exists(_LIVE) else os.path.join(BASE, 'master.json')))
 DIVS, CIRCLES, DISTS = M['divisions'], M['circles'], M['districts']
 SIG = re.compile(r'(EAST|WEST|NORT|SOUT|URBAN|RURAL|TOWN|\d+)')
 def sg(k): return tuple('URBAN' if x == 'TOWN' else x for x in SIG.findall(k))
