@@ -40,7 +40,7 @@ def add_variant(level, mid, raw, seen='Master'):
 
 
 NAME_COLS = ['Name in Outage', 'Name in Weather', 'Name in Revenue', 'Name in 1912', 'Name in HR', 'Name in Contacts', 'Name in PMSG']
-ch = dict(circles=0, divisions=0, subdivs=0, sections=0, new=0)
+ch = dict(circles=0, divisions=0, subdivs=0, sections=0, new=0, gone=0)
 
 for r in tab('Circle'):
     mid = r['Master ID']
@@ -85,9 +85,36 @@ def sync_units(tabname, key, level, fields):
 sync_units('Subdivision', 'subdivs', 'Subdivision', [])
 sync_units('Section', 'sections', 'Section', [('Subdivision ID', 'sd'), ('District ID', 'dt'), ('Block ID', 'bl')])
 
+# units closed or merged by the MD's decisions: drop them; a merged unit's names now point to the unit it joined
+import re as _re
+GONE = {}
+for t in ('Subdivision', 'Section'):
+    for r in tab(t):
+        st = r.get('Status', '')
+        m = _re.match(r'Merged into (S[DE]-[NS]B-\d+)', st)
+        if m: GONE[r['Master ID']] = m.group(1)
+        elif st.startswith('Closed'): GONE[r['Master ID']] = None
+def _final(u, n=0):
+    t = GONE.get(u)
+    return t if t is None or t not in GONE or n > 5 else _final(t, n + 1)
+for key, level in (('subdivs', 'Subdivision'), ('sections', 'Section')):
+    keep = []
+    for x in M[key]:
+        if x['id'] not in GONE: keep.append(x); continue
+        tgt = _final(x['id'])
+        if not tgt: keep.append(x); continue        # closed with no replacement: kept so its figures still show
+        names = dict(M['variants'].pop(level + '||' + x['id'], {}))
+        names.setdefault(x.get('std', ''), ['Merged'])
+        if tgt:
+            for raw in names: add_variant(level, tgt, raw, 'Merged unit')
+    M[key] = keep
+for x in M['sections']:                                   # a section under a merged sub-division moves with it
+    if x.get('sd') in GONE and _final(x['sd']): x['sd'] = _final(x['sd'])
+ch['gone'] = sum(1 for v in GONE.values() if v)
+
 for r in tab('District'):
     if r['Master ID'].startswith('DT-') and r.get('Standard Name (LGD)'):
         M['districts'][r['Master ID']] = r['Standard Name (LGD)']
 
 json.dump(M, open(os.path.join(BASE, 'master_live.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
-print('master synced from the sheet: %(new)s new, %(circles)s circles, %(divisions)s divisions, %(subdivs)s sub-divisions, %(sections)s sections changed' % ch)
+print('master synced from the sheet: %(new)s new, %(circles)s circles, %(divisions)s divisions, %(subdivs)s sub-divisions, %(sections)s sections changed, %(gone)s merged units folded into the unit they joined' % ch)

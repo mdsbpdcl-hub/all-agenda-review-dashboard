@@ -160,9 +160,12 @@ MCOUNT = collections.Counter()
 if _MT:
     for r in _mtab(_MT, 'Division'):
         if r['Master ID'].startswith('DV-') and _set_off(r['Master ID'], 'EEE', r.get('EEE Name'), r.get('EEE Mobile'), 'Filled' if r.get('EEE Name') else ''): MCOUNT['EEE'] += 1
+    _gone = lambda r: re.match(r'(Merged into|Closed)', r.get('Status', '') or '')
     for r in _mtab(_MT, 'Subdivision'):
+        if _gone(r): continue
         if r['Master ID'].startswith('SD-') and _set_off(r['Master ID'], 'AEE', r.get('AEE Name'), r.get('AEE Mobile (official)'), r.get('AEE Post Status')): MCOUNT['AEE'] += 1
     for r in _mtab(_MT, 'Section'):
+        if _gone(r): continue
         if r['Master ID'].startswith('SE-') and _set_off(r['Master ID'], 'JEE', r.get('JEE Name'), r.get('JEE Contact No.'), r.get('JEE Post Status')): MCOUNT['JEE'] += 1
 print('officers from the master sheet', dict(MCOUNT))
 OFF = {k: v[:3] for k, v in OFF.items()}
