@@ -291,14 +291,14 @@ function headTiles() {
   add('revenue', 'coll', t => [t.ass != null && '₹' + NF.format(Math.round(t.ass)) + ' lakh assessed', t.pay != null && NF.format(t.pay) + ' paying consumers'].filter(Boolean).join(' · '));
   add('nsc', 'pen', t => (t.amisp != null ? NF.format(t.amisp) + ' at AMISP · ' : '') + (t.w15 != null ? NF1.format(t.w15) + '% done within 15 days' : ''));
   if (scope !== 'NBPDCL') {
-    add('utility', 'np', t => 'of ' + NF.format(t.tot) + ' works');
+    add('utility', 'np', t => [NF.format(t.nh) + ' NHAI', NF.format(t.rc) + ' RCD', t.pp ? NF.format(t.pp) + ' past promised date' : ''].filter(Boolean).join(' · '));
     add('pss', 'lw', t => NF.format(t.n) + ' RDSS PSS' + (t.li ? ' · ' + NF.format(t.li) + ' with land issues' : ''));
-    add('electro', 'sp', t => 'of ' + NF.format(t.cp) + ' cases');
   }
+  add('electro', 'sp', t => NF.format(t.ap) + ' approved · ' + NF.format(t.rj) + ' rejected' + (t.inq ? ' · ' + NF.format(t.inq) + ' waiting for inquiry report' : ''));
   add('offgrid', 'dp', t => NF.format(t.hh) + ' households to connect' + (t.noc ? ' · ' + NF.format(t.noc) + ' NOCs and clearances pending' : ''));
   add('dmfb', 'open', t => 'from District Magistrates');
   if (R.NEWS) { const ds = Object.keys(R.NEWS.by).filter(id => inScope('district', id)); const n = ds.reduce((a, d) => a + R.NEWS.by[d].length, 0); if (n) out.push(`<div class="kpi still" style="--c:#3b6e8f"><div class="l">BSPHCL Daily News Briefing</div><div class="v">${NF.format(n)}</div><div class="n">News clippings, ${esc(R.NEWS.date)} · ${NF.format(ds.length)} districts</div></div>`); }
-  add('dpi', 'n', t => 'across ' + NF.format(Object.keys(R.AG.dpi.L.district || {}).filter(id => inScope('district', id)).length) + ' districts');
+  add('dpi', 'n', t => (t.od ? NF.format(t.od) + ' overdue · ' : '') + 'across ' + NF.format(Object.keys(R.AG.dpi.L.district || {}).filter(id => inScope('district', id)).length) + ' districts');
   return out.join('');
 }
 function rankRows(ak, lv, k, list, maxv) {
@@ -385,11 +385,11 @@ function itemHtml(it) {
   const dv = it.v ? titled(R.H.divisions[it.v]?.n || '') : '';
   switch (it.k) {
     case 'dmfb': return `<div class="item"><b>${esc(it.cat)} – ${esc(it.it)}</b>${it.bv ? ' · ' + esc(it.bv) : ''}${it.n ? ' · ' + esc(it.n) + ' cases' : ''}<div>${esc(it.det)}</div><div class="w">DM feedback ${esc(it.ref)}, ${esc(it.on)}</div></div>`;
-    case 'util': return `<div class="item"><b>${esc(dv)}</b> · ${esc(it.ag)} · pending with <b>${esc(it.at || 'not stated')}</b><div>${esc(it.p)}</div><div class="w">${esc(it.rem)}</div></div>`;
+    case 'util': return `<div class="item"><b>${esc(it.p || dv)}</b> · ${esc(dv)} · ${esc(it.ag)}${it.st ? ' · ' + esc(it.st) : ''} · pending with <b>${esc(it.at || 'not stated')}</b><div class="w">${esc(it.rem)}</div></div>`;
     case 'electro': return `<div class="item"><b>${esc(dv)}</b> · ${NF.format(it.n)} electrocution case${it.n > 1 ? 's' : ''} pending · ${esc(it.why)}<div class="w">${esc(it.rem)}</div></div>`;
     case 'rdss': return `<div class="item"><b>${esc(it.nm)}</b> (${esc(dv)}) · line work ${it.lw}%${it.land ? ' · <b class="bad">Land: ' + esc(it.land) + '</b>' : ''}<div class="w">${esc(it.tkc)}${it.exp ? ' · expected ' + esc(it.exp) : ''}</div></div>`;
     case 'state': return `<div class="item"><b>${esc(it.nm)}</b> (State Plan PSS) · ${esc(it.ag)}${it.fp != null ? ' · financial ' + it.fp + '%' : ''}${it.tc ? ' · target ' + esc(it.tc) : ''}${it.land ? ' · <b class="bad">Land: ' + esc(it.land) + '</b>' : ''}${it.rem ? '<div class="w">' + esc(it.rem) + '</div>' : ''}</div>`;
-    case 'dpi': return `<div class="item"><b>${esc(it.t)}</b>${it.pw ? ' · pending with <b>' + esc(it.pw) + '</b>' : ''}<div>${esc(it.s)}</div><div class="w">${esc([it.pr, it.ro, it.on ? 'as on ' + it.on : '', it.dl].filter(Boolean).join(' · '))}</div></div>`;
+    case 'dpi': return `<div class="item"><b>${esc(it.t)}</b>${it.pw ? ' · pending with <b>' + esc(it.pw) + '</b>' : ''}<div>${esc(it.s)}</div>${it.nx ? '<div>Next step: ' + esc(it.nx) + '</div>' : ''}<div class="w">${esc([it.pr, it.ro, it.on ? 'as on ' + it.on : ''].filter(Boolean).join(' · '))}${it.dl ? ' · ' + (it.od ? '<b class="bad">' + esc(it.dl) + '</b>' : esc(it.dl)) : ''}</div></div>`;
     case 'noc': return `<div class="item"><b>NOC / clearance pending</b> · ${esc(it.proj)}<div>${esc(it.txt)}</div></div>`;
     case 'offgrid': return `<div class="item"><b>${esc(it.proj || 'Off-grid electrification')}</b> · ${NF.format(it.vill)} villages, ${NF.format(it.hh)} households${it.done ? ', ' + NF.format(it.done) + ' connected' : ''}<div>${esc(it.iss || it.st)}</div></div>`;
     case 'o24': return `<div class="item"><b>${esc(it.f)}</b> feeder, ${esc(it.ss)} (${esc(dv)}) · out ${NF.format(it.h)} hrs · ${esc(it.ty)}</div>`;

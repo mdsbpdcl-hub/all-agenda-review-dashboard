@@ -2,7 +2,7 @@
  * All-Agenda Review — daily updater (no Claude needed)
  *
  * Runs as you at about 10:15 and 11:45 IST. It reads the dashboard sheets the review needs, the DM feedback
- * sheet, the pending-issues summary file and the newest news clippings, and saves them in one commit to the
+ * sheet, the daily JSON files (utility shifting, electrocution, pending issues) and the newest news clippings, and saves them in one commit to the
  * GitHub repo. GitHub then rebuilds the review page by itself (about 2 minutes) and the web app shows it.
  *
  * One-time setup
@@ -25,14 +25,19 @@ const CFG = {
     'nsc':           ['1lmx8BaG7WW_hHfG5d_zcbgeY6caHCkFVJNIV2_BOaMY', ['Analysis Summary', 'North - NSC <19 kW', 'South - NSC <19 kW', 'North - NSC 19-59 kW', 'South - NSC 19-59 kW', 'North - Load Change', 'South - Load Change']],
     'pmsg_regular':  ['1SGSTSGNwcolOtdoGjtKFv7NxN3MCh-05nM0j3jRtuuI', ['District KPIs', 'Division KPIs', 'Headline KPIs', 'Recent progress', 'Sub-division KPIs']],
     'pmsg_ula':      ['1aSsrArGFTplJsWZL5HAjoiAPgsjSQU3Vyd7F51uXxDM', ['CMDDashboard', 'Inspections']],
-    'utility':       ['1hUYR8fhvOWFag3vuLL7to5Iqmybhy-OLeeLvz4qCJFw', []],
     'pss_projects':  ['1K6Mh4wfoJEW5IcSAaDc9YF0xN5WqGKFy_y_JQONvGdU', ['RDSSPSS', 'StatePlanPSS']],
-    'electrocution': ['10HK2DmvM8JYcFpnQmO9SrKQwSrh0s4qbqY3xQpIEVm0', []],
     'offgrid':       ['1ZSyBMvGlivLk3sk5WBIjpQqhEhjIwSnkjaUHTVSUXG4', []],
     'cmd_cell':      ['1ykQTXA207fqsz3Tc_9tKF1xWN0FkoP0vnzGt3zua8Ek', []]
   },
   DM_FEEDBACK: ['18aCnpOGBAnBOGtDLhHGS6v4woMWccmTAmvRL7xYVOeg', 'Issues'],
-  PENDING_JSON_ID: '1XS03gRoap-XsGAYXL1JazVFRtaRWAKNm',
+  // name saved in the repo: [Drive file id, file name]  (JSON files your other scripts update every day;
+  // if a file is ever made again with a new id, it is found by its name)
+  DRIVE_JSON: {
+    'utility_pendency': ['18TkoMnMCLjsRtkx0GFXgjGz5c5DHN-SB', 'utility_shifting_pendency.json'],
+    'electrocution_sb': ['1Ep6hq8WXbQGKV-EJ5X471MwyzSlkiX48', 'electrocution_sbpdcl_pendency.json'],
+    'electrocution_nb': ['18NNCyYYHjctfGQdnOHNqS2YRPyXx3l7u', 'electrocution_nbpdcl_pendency.json'],
+    'pending_issues':   ['1lXrs1mgTX3H16ActomLiiTUJOD4bZ5U5', 'pending_issues_district.json']
+  },
   NEWS_PREPARED_FOLDER: '1aD89nFkBOVVDVPfFLFrg8UdPIu2H17Hi',
   IN_DIR: 'build/data_in/',               // where the inputs are saved in the repo
   NEWS_DIR: 'docs/news/'                  // where the clipping pictures are saved
@@ -51,9 +56,14 @@ function updateNow() {
     const sh = SpreadsheetApp.openById(CFG.DM_FEEDBACK[0]).getSheetByName(CFG.DM_FEEDBACK[1]);
     files[CFG.IN_DIR + 'dm_feedback.json'] = JSON.stringify({ values: sh.getDataRange().getDisplayValues() });
   } catch (e) { notes.push('DM feedback: ' + e.message); }
-  // 3. pending issues summary file
-  try { files[CFG.IN_DIR + 'summary.json'] = DriveApp.getFileById(CFG.PENDING_JSON_ID).getBlob().getDataAsString('UTF-8'); }
-  catch (e) { notes.push('Pending issues: ' + e.message); }
+  // 3. daily JSON files on Drive (utility shifting, electrocution, pending issues)
+  Object.keys(CFG.DRIVE_JSON).forEach(name => {
+    try {
+      const txt = driveJson_(CFG.DRIVE_JSON[name][0], CFG.DRIVE_JSON[name][1]);
+      JSON.parse(txt);                                   // only save a file that is complete
+      files[CFG.IN_DIR + name + '.json'] = txt;
+    } catch (e) { notes.push(name + ': could not be read (' + e.message + '), yesterday\'s copy is kept'); }
+  });
   // 4. news clippings (only when a newer paper has been prepared)
   let news = null;
   try { news = readNews_(); } catch (e) { notes.push('News: ' + e.message); }
@@ -65,6 +75,18 @@ function updateNow() {
   if (news) PropertiesService.getScriptProperties().setProperty('NEWS_KEY', news.key);
   Logger.log('Saved to GitHub: %s inputs%s in %s s. %s', n, news ? ' + ' + news.index.clips.length + ' clippings of ' + news.index.date : '', Math.round((Date.now() - t0) / 1000), notes.join(' | '));
   if (notes.length) mailOwner_('All-Agenda Review: some inputs were not read', notes.join('\n'));
+}
+
+/* ------------------------------------------------------------------ Drive JSON */
+function driveJson_(id, name) {
+  try { return DriveApp.getFileById(id).getBlob().getDataAsString('UTF-8'); }
+  catch (e) {
+    const it = DriveApp.searchFiles("title = '" + name + "' and trashed = false");
+    let best = null;
+    while (it.hasNext()) { const f = it.next(); if (!best || f.getLastUpdated() > best.getLastUpdated()) best = f; }
+    if (!best) throw new Error('file not found');
+    return best.getBlob().getDataAsString('UTF-8');
+  }
 }
 
 /* ------------------------------------------------------------------ sheets */

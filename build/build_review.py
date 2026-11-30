@@ -139,6 +139,17 @@ if os.path.exists(_eee):
             L.insert(0, dict(p='EEE', n=n, m=txt(e.get('mobile')), s=''))
 OFF = {k: v[:3] for k, v in OFF.items()}
 
+def jin(name):
+    """A JSON file the updater copied from Drive: today's copy, else the last good one."""
+    for f in (D + name + '.json', os.path.join(BASE, 'fallback', name + '.json')):
+        if os.path.exists(f):
+            try: return json.load(open(f, encoding='utf-8'))
+            except Exception: pass
+    return None
+def dmy(iso):
+    try: return datetime.date.fromisoformat(str(iso)[:10]).strftime('%d %b %Y')
+    except Exception: return ''
+
 # ---------------------------------------------------------------- agenda engine
 AG = {}
 def agenda(key_, title, src, asof, kpis, note='', key=None):
@@ -406,29 +417,26 @@ for did, b in a['L']['division'].items():
 for dt, b in dist_tmp.items(): put(a, 'district', dt, b)
 finish(a, lambda b: dict(w15=pct(b.get('c15', 0), b.get('c15', 0) + b.get('cb', 0)), _n=b.get('c15', 0) + b.get('cb', 0)))
 
-# ================================================================ 7. Utility shifting (SBPDCL)
+# ================================================================ 7. Utility shifting (SBPDCL) - Drive JSON
 a = agenda('utility', 'Pending Utility Shifting', 'Pending Utility Shifting - SBPDCL', '', [
-    dict(k='np', l='Works not yet served an estimate', f='int', b='low', primary=True),
-    dict(k='tot', l='Utility shifting works', f='int', b='')], note='SBPDCL only.')
-upd = []
-for r in rows('utility.xlsx', 'UtilityShifting'):
-    if not r.get('Circle'): continue
-    cid = tag.circle('SBPDCL', txt(r['Circle']))
-    parts = [p.strip() for p in re.split(r'[\n,]+', txt(r.get('Division'))) if p.strip()]
-    dids = [tag.division('SBPDCL', cid, p)[0] for p in parts]
-    pend_at = txt(r.get('Pendency At'))
-    served = 'SERVED' in pend_at.upper()
-    for did in dids:
-        if not did: continue
-        put(a, 'division', did, dict(tot=1 / len(dids), np=(0 if served else 1) / len(dids)))
-    dt = div_dist(dids[0]) if dids and dids[0] else None
-    if r.get('Updated on'): upd.append(r['Updated on'])
-    if dt: a['items'][dt].append(dict(k='util', v=dids[0], ag=txt(r.get('Agency')), p=txt(r.get('Name of Project /\nChainage') or r.get('Name of Project / Chainage'))[:220],
-                                     at=pend_at, rem=txt(r.get('SBPDCL Remarks'))[:300], served=served))
-rollup(a, 'division', 'circle', div_cir); rollup(a, 'division', 'district', div_dist)
+    dict(k='np', l='Works pending (estimate not served)', f='int', b='low', primary=True),
+    dict(k='nh', l='NHAI works', f='int', b=''),
+    dict(k='rc', l='RCD works', f='int', b=''),
+    dict(k='pp', l='Past promised date', f='int', b='low'),
+    dict(k='km', l='Length, km', f='dec1', b='')], key=['np', 'nh', 'rc', 'pp'], note='SBPDCL only.')
+_u = jin('utility_pendency') or {}
+for lv, part in (('division', 'byDivision'), ('circle', 'byCircle'), ('district', 'byDistrict')):
+    for u in _u.get(part, []):
+        put(a, lv, u['id'], dict(np=u.get('total') or 0, nh=u.get('NHAI') or 0, rc=u.get('RCD') or 0, pp=u.get('pastPromise') or 0, km=u.get('lengthKm') or 0))
+for pj in _u.get('projects', []):
+    dt = pj.get('districtId'); dv = (pj.get('divisionIds') or [None])[0]
+    if not dt: continue
+    late = f"{pj['daysPastPromise']} days past promised date" if pj.get('daysPastPromise') else ''
+    last = ('last action ' + dmy(pj['lastActionDate']) + (' (' + pj['lastActionLetter'] + ')' if pj.get('lastActionLetter') else '')) if pj.get('lastActionDate') else ''
+    a['items'][dt].append(dict(k='util', v=dv, ag=pj.get('agency') or '', p=(pj.get('project') or '')[:220], at=pj.get('pendingWith') or '',
+                               st=pj.get('stage') or '', rem=' · '.join(x for x in (last, late, (pj.get('remarks') or '')[:400]) if x), served=False))
 finish(a, lambda b: {})
-_ud = [u for u in upd if hasattr(u, 'strftime')]
-a['asof'] = ('updated up to ' + max(_ud).strftime('%d %b %Y')) if _ud else ''
+a['asof'] = dmy((_u.get('meta') or {}).get('dataAsOn'))
 
 # ================================================================ 8. PSS projects (SBPDCL)
 a = agenda('pss', 'Project Monitoring - PSS', 'StatePlan - RDSS PSS Project Dashboard - SBPDCL', '', [
@@ -469,20 +477,33 @@ for r in rows('pss_projects.xlsx', 'StatePlanPSS'):
 rollup(a, 'division', 'circle', div_cir)
 finish(a, lambda b: dict(lw=b['lwsum'] / b['n'] if b.get('n') else None))
 
-# ================================================================ 9. Electrocution (SBPDCL)
-a = agenda('electro', 'Pending Electrocution Cases', 'Pending Electrocution Cases - SBPDCL', '', [
+# ================================================================ 9. Electrocution (both DISCOMs) - Drive JSON
+a = agenda('electro', 'Pending Electrocution Cases', 'Pending Electrocution Cases - SBPDCL and NBPDCL', '', [
     dict(k='sp', l='Cases still pending', f='int', b='low', primary=True),
     dict(k='cp', l='Cases received', f='int', b=''),
-    dict(k='ap', l='Approved', f='int', b='high')], note='SBPDCL only.')
-for r in rows('electrocution.xlsx', 'Pending Cases'):
-    if not txt(r.get('Circle')): continue
-    cid = tag.circle('SBPDCL', txt(r['Circle'])); did, _ = tag.division('SBPDCL', cid, txt(r['Division']))
-    if not did: continue
-    put(a, 'division', did, dict(sp=num(r['Cases Still Pending']), cp=num(r['Cases Pending']), ap=num(r['Approved'])))
-    if num(r['Cases Still Pending']) > 0 and div_dist(did):
-        a['items'][div_dist(did)].append(dict(k='electro', v=did, n=num(r['Cases Still Pending']), why=txt(r.get('Reason for Pendency')), rem=txt(r.get('Status/Remarks'))[:300]))
-rollup(a, 'division', 'circle', div_cir); rollup(a, 'division', 'district', div_dist)
+    dict(k='ap', l='Approved', f='int', b='high'),
+    dict(k='rj', l='Rejected', f='int', b=''),
+    dict(k='inq', l='Waiting for inquiry report', f='int', b='low')], key=['sp', 'ap', 'rj', 'inq'])
+_eas = []
+for _nm in ('electrocution_sb', 'electrocution_nb'):
+    _e = jin(_nm)
+    if not _e: continue
+    _eas.append((_e.get('meta') or {}).get('dataAsOn') or '')
+    for lv, part in (('division', 'byDivision'), ('circle', 'byCircle'), ('district', 'byDistrict')):
+        for u in _e.get(part, []):
+            put(a, lv, u['id'], dict(sp=u.get('casesPending') or 0, cp=u.get('casesReceived') or 0, ap=u.get('approved') or 0,
+                                     rj=u.get('rejected') or 0, inq=(u.get('byStage') or {}).get('inquiry') or 0))
+    for r in _e.get('records', []):
+        dt = r.get('districtId')
+        if not dt or not r.get('cases'): continue
+        why = r.get('stageName') or ''
+        if r.get('reasonInSheet') and r['reasonInSheet'].lower() != why.lower(): why += ' (' + r['reasonInSheet'] + ')'
+        _rp = [r.get('responsibleOfficer') and (r['responsibleOfficer'] + (' (' + r['officerMobile'] + ')' if r.get('officerMobile') else '')),
+               r.get('caseDetail'), r.get('remarks') or r.get('generalRemark'), r.get('promise')]
+        rem = ' · '.join(dict.fromkeys(x.strip() for x in _rp if x and x.strip()))
+        a['items'][dt].append(dict(k='electro', v=r.get('divisionId'), n=r['cases'], why=why, rem=rem[:400]))
 finish(a, lambda b: {})
+a['asof'] = dmy(max(_eas)) if _eas else ''
 
 # ================================================================ 10. Off-grid electrification
 a = agenda('offgrid', 'OffGrid Electrification', 'OffGrid Electrification - Analytics', '', [
@@ -558,9 +579,10 @@ for dtid, nm in DISTS.items():
 DNAMES.update({'east champaran': 'DT-27', 'west champaran': 'DT-25', 'purnea': DISTS and tag.district('Purnia'), 'kaimur': tag.district('Kaimur'),
                'bhabhua': tag.district('Kaimur'), 'motihari': 'DT-27', 'bettiah': 'DT-25', 'ara': tag.district('Bhojpur'), 'chhapra': tag.district('Saran'), 'hajipur': tag.district('Vaishali')})
 DNAMES = {k: v for k, v in DNAMES.items() if v}
-skip = re.compile(r'^(Sheet\d*|Sync_Log|Morning Brief|Reporting_Agenda|Copy of.*)$')
+skip = re.compile(r'^(Sheet\d*|Sync_Log|Morning Brief|Reporting_Agenda|Review_Register|Copy of.*)$')
 agenda_titles = {}
-for r in book('cmd_cell.xlsx')['Reporting_Agenda'].iter_rows(min_row=3, values_only=True):
+_cb = book('cmd_cell.xlsx')
+for r in (_cb['Reporting_Agenda'].iter_rows(min_row=3, values_only=True) if 'Reporting_Agenda' in _cb.sheetnames else []):
     if r[1]: agenda_titles[txt(r[1]).lower()] = txt(r[2])[:140]
 seen = set()
 for ws in book('cmd_cell.xlsx').worksheets:
@@ -582,7 +604,7 @@ for dt in list(a['items']):
         a['items'][dt] = a['items'][dt][:12]
         put(a, 'district', dt, dict(n=len(a['items'][dt])))
 finish(a, lambda b: {})
-mb = list(book('cmd_cell.xlsx')['Morning Brief'].iter_rows(values_only=True))
+mb = list(_cb['Morning Brief'].iter_rows(values_only=True)) if 'Morning Brief' in _cb.sheetnames else []   # tab may be removed
 a['items']['_head'] = [[txt(r[0]), txt(r[1]), txt(r[2])] for r in mb[8:16] if r and r[0] and r[1]]
 a['asof'] = 'read on ' + datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=5, minutes=30))).strftime('%d %b %Y')
 
@@ -610,20 +632,27 @@ atc = rd['annual']['atc']
 RD['_atc'] = dict(years=atc['years'], discoms=[x for x in atc['discoms'] if re.search(r'BIHAR|SBPDCL|NBPDCL', json.dumps(x).upper())], india=atc['india'])
 STATE = dict(nfms=dict(asof=nf['snapshot_date'], v=NF), rdss=dict(asof=rd['fetched_at'][:10], v=RD))
 
-# ================================================================ 14. District pending issues (daily briefing summary)
-_pib = json.load(open(os.path.join(BASE, 'pib', 'summary.json')))
-_b = _pib['pending_issues_bulletin']
-_rd = _b.get('report_date') or (_pib.get('metadata') or {}).get('report_snapshot_date') or ''
-a = agenda('dpi', 'District pending issues', 'Pending Issues Bulletin', datetime.date.fromisoformat(_rd[:10]).strftime('%d %b %Y') if _rd else '', [
-    dict(k='n', l='Pending issues', f='int', b='low', primary=True)])
-DPI_ALIAS = {'west champaran': 'Pashchim Champaran', 'east champaran': 'Purbi Champaran', 'purnea': 'Purnia', 'gaya': 'Gaya Ji', 'kaimur': 'Kaimur'}
-for it in _b['issues']:
-    for dn in it.get('districts') or []:
-        dt = tag.district(DPI_ALIAS.get(dn.lower(), dn)) or tag.district(dn)
-        if not dt: UNRES['dpi district'] += 1; continue
-        put(a, 'district', dt, dict(n=1))
-        a['items'][dt].append(dict(k='dpi', t=it.get('title', ''), s=it.get('summary', ''), pr=it.get('project', ''), ro=it.get('responsible_office', ''),
-                                   pw=', '.join(it.get('pending_with') or []), on=it.get('as_of_label', ''), dl=it.get('deadline') or ''))
+# ================================================================ 14. District pending issues - Drive JSON (pending_issues_district.json)
+_pi = jin('pending_issues') or {}
+a = agenda('dpi', 'District pending issues', 'Pending Issues Register', dmy((_pi.get('metadata') or {}).get('data_as_on')), [
+    dict(k='n', l='Pending issues', f='int', b='low', primary=True),
+    dict(k='od', l='Overdue', f='int', b='low')])
+_ag = {g.get('code'): g for g in _pi.get('agenda', [])}
+for it in _pi.get('items', []):
+    ids = [x for x in (it.get('district_ids') or []) if x in DISTS]
+    if not ids: continue
+    g = _ag.get(it.get('agenda')) or {}
+    pts = [p.get('text', '') for p in it.get('pending_points') or [] if p.get('text')]
+    od = 1 if (it.get('status') or '').lower() == 'overdue' else 0
+    _itm, _tp = (it.get('item') or '').strip(), (it.get('topic') or g.get('short_title') or '').strip()
+    _ttl = _itm if len(_itm) >= 40 or not _tp else (_tp + (' – ' + _itm if _itm else ''))
+    dl = ' · '.join(x for x in ((it.get('status') or ''), ('target ' + dmy(it['target_date'])) if it.get('target_date') else '') if x)
+    for dt in ids:
+        put(a, 'district', dt, dict(n=1, od=od))
+        a['items'][dt].append(dict(k='dpi', t=_ttl[:300], s=' • '.join(pts)[:900] or (it.get('progress') or '')[:600],
+                                   pr=g.get('short_title') or it.get('topic') or '', ro=', '.join((it.get('companies') or []) + (it.get('wings') or [])),
+                                   pw=it.get('by_whom') or '', on='', dl=dl, nx=(it.get('next_step') or '')[:300], od=od))
+for dt in a['items']: a['items'][dt].sort(key=lambda x: -x['od'])
 finish(a, lambda b: {})
 
 # ---------------------------------------------------------------- pending issues: one list per district

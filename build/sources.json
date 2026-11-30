@@ -7,9 +7,7 @@
   "nsc.xlsx": "1lmx8BaG7WW_hHfG5d_zcbgeY6caHCkFVJNIV2_BOaMY",
   "pmsg_regular.xlsx": "1SGSTSGNwcolOtdoGjtKFv7NxN3MCh-05nM0j3jRtuuI",
   "pmsg_ula.xlsx": "1aSsrArGFTplJsWZL5HAjoiAPgsjSQU3Vyd7F51uXxDM",
-  "utility.xlsx": "1hUYR8fhvOWFag3vuLL7to5Iqmybhy-OLeeLvz4qCJFw",
   "pss_projects.xlsx": "1K6Mh4wfoJEW5IcSAaDc9YF0xN5WqGKFy_y_JQONvGdU",
-  "electrocution.xlsx": "10HK2DmvM8JYcFpnQmO9SrKQwSrh0s4qbqY3xQpIEVm0",
   "offgrid.xlsx": "1ZSyBMvGlivLk3sk5WBIjpQqhEhjIwSnkjaUHTVSUXG4",
   "cmd_cell.xlsx": "1ykQTXA207fqsz3Tc_9tKF1xWN0FkoP0vnzGt3zua8Ek"
  },
@@ -17,10 +15,6 @@
   "id": "18aCnpOGBAnBOGtDLhHGS6v4woMWccmTAmvRL7xYVOeg",
   "range": "Issues!A1:R500",
   "save_as": "data/dm_feedback.json"
- },
- "pending_issues_json": {
-  "id": "1XS03gRoap-XsGAYXL1JazVFRtaRWAKNm",
-  "save_as": "pib/summary.json"
  },
  "news_prepared_folder": "1aD89nFkBOVVDVPfFLFrg8UdPIu2H17Hi",
  "nfms_latest": "https://raw.githubusercontent.com/mdsbpdcl-hub/nfms-bihar/main/data/latest.json",
@@ -80,5 +74,11 @@
   "offgrid.xlsx": [],
   "electrocution.xlsx": [],
   "utility.xlsx": []
+ },
+ "drive_json": {
+  "utility_pendency": "18TkoMnMCLjsRtkx0GFXgjGz5c5DHN-SB",
+  "electrocution_sb": "1Ep6hq8WXbQGKV-EJ5X471MwyzSlkiX48",
+  "electrocution_nb": "18NNCyYYHjctfGQdnOHNqS2YRPyXx3l7u",
+  "pending_issues": "1lXrs1mgTX3H16ActomLiiTUJOD4bZ5U5"
  }
 }
