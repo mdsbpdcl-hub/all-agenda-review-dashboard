@@ -175,7 +175,7 @@ const AGG = {   // recompute each KPI from summed base figures, the same way the
   ula: b => ({pt: b.tgt ? 100 * b.inv / b.tgt : null, pp: b.inv ? 100 * b.upd / b.inv : null}),
   c1912: b => ({sla: b.rec ? b.slaw / b.rec : null}),
   outage: b => ({aof: b.tf ? b.om / b.tf : null, aif: b.tf ? b.it / b.tf : null, fo: b.tf ? 100 * b.fwo / b.tf : null}),
-  revenue: b => ({ce: b.ass ? 100 * b.coll / b.ass : null, pp: b.act ? 100 * b.pay / b.act : null}),
+  revenue: b => ({ce: b.ass ? 100 * b.coll / b.ass : null, pp: b.act ? 100 * b.pay / b.act : null, tp: b.tgt ? 100 * b.coll / b.tgt : null, tpd: b.tgd ? 100 * b.coll / b.tgd : null, gap: b.tgt ? Math.max(b.tgt - b.coll, 0) : null}),
   nsc: b => ({w15: (b.c15 + b.cb) ? 100 * b.c15 / (b.c15 + b.cb) : null}),
   pss: b => ({lw: b.n ? b.lwsum / b.n : null}),
   offgrid: b => ({dp: b.hh ? 100 * b.done / b.hh : null}),
@@ -288,7 +288,7 @@ function headTiles() {
   add('pmsg', 'inst', t => [t.app != null && NF.format(t.app) + ' applications', t.a7 != null && NF.format(t.a7) + ' applied in last 7 days', t.l7 != null && NF.format(t.l7) + ' in last 7 days', t.pend != null && NF.format(t.pend) + ' installation pending', t.pt != null && NF1.format(t.pt) + '% of target'].filter(Boolean).join(' · '));
   add('ula', 'inv', t => [t.upd != null && NF.format(t.upd) + ' on portal', t.ca != null && NF.format(t.ca) + ' consumer accepted', t.pi != null && NF.format(t.pi) + ' inspection pending'].filter(Boolean).join(' · '));
   add('c1912', 'y', t => [t.ys != null && NF.format(t.ys) + ' supply', t.yb != null && NF.format(t.yb) + ' billing', t.sp != null && NF.format(t.sp) + ' supply pending', t.bp != null && NF.format(t.bp) + ' billing pending'].filter(Boolean).join(' · '));
-  add('revenue', 'coll', t => [t.ass != null && '₹' + NF.format(Math.round(t.ass)) + ' lakh assessed', t.pay != null && NF.format(t.pay) + ' paying consumers'].filter(Boolean).join(' · '));
+  add('revenue', 'tp', t => [t.coll != null && '₹' + NF.format(Math.round(t.coll)) + ' lakh collected of ₹' + NF.format(Math.round(t.tgt || 0)) + ' lakh target' + (R.AG.revenue.tmonth ? ' (' + R.AG.revenue.tmonth + ')' : ''), t.tpd != null && NF1.format(t.tpd) + '% of target due to date'].filter(Boolean).join(' · '));
   add('nsc', 'pen', t => (t.amisp != null ? NF.format(t.amisp) + ' at AMISP · ' : '') + (t.w15 != null ? NF1.format(t.w15) + '% done within 15 days' : ''));
   if (scope !== 'NBPDCL') {
     add('utility', 'np', t => [NF.format(t.nh) + ' NHAI', NF.format(t.rc) + ' RCD', t.pp ? NF.format(t.pp) + ' past promised date' : ''].filter(Boolean).join(' · '));

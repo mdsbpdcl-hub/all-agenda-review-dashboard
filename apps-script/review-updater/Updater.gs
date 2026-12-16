@@ -21,14 +21,14 @@ const CFG = {
     'c1912':         ['1MyjzcCz-IUs1GNEtKQHHohRwtG-FEhpFirb4uAWrguU', ['DB_CIRCLE', 'DB_DIVCAT', 'DB_DIVISION', 'DB_GEO', 'DB_KPI', 'DB_META', 'DB_REPEATS', 'DB_SECTION']],
     'outage':        ['19cDJxYkrnSSUBB30-IMztkg-9sCtZhxd0aD4iFo29rA', ['SBPDCL Summary', 'SBPDCL Circle', 'SBPDCL Division', 'SBPDCL Substation', 'SBPDCL Over 24 Hrs Left Out',
                                                                        'NBPDCL Summary', 'NBPDCL Circle', 'NBPDCL Division', 'NBPDCL Substation', 'NBPDCL Over 24 Hrs Left Out']],
-    'revenue':       ['1nbkHaVm0eNDoz7xL5vRpQ60QqfZid3_1ZkMTjqcLLWo', ['SBPDCL_Sections', 'NBPDCL_Sections']],
+    'revenue':       ['1nbkHaVm0eNDoz7xL5vRpQ60QqfZid3_1ZkMTjqcLLWo', ['SBPDCL_Sections', 'NBPDCL_Sections', 'Monthly_Targets']],
     'nsc':           ['1lmx8BaG7WW_hHfG5d_zcbgeY6caHCkFVJNIV2_BOaMY', ['Analysis Summary', 'North - NSC <19 kW', 'South - NSC <19 kW', 'North - NSC 19-59 kW', 'South - NSC 19-59 kW', 'North - Load Change', 'South - Load Change']],
     'pmsg_regular':  ['1SGSTSGNwcolOtdoGjtKFv7NxN3MCh-05nM0j3jRtuuI', ['District KPIs', 'Division KPIs', 'Headline KPIs', 'Recent progress', 'Sub-division KPIs']],
     'pmsg_ula':      ['1aSsrArGFTplJsWZL5HAjoiAPgsjSQU3Vyd7F51uXxDM', ['CMDDashboard', 'Inspections']],
     'pss_projects':  ['1K6Mh4wfoJEW5IcSAaDc9YF0xN5WqGKFy_y_JQONvGdU', ['RDSSPSS', 'StatePlanPSS']],
     'offgrid':       ['1ZSyBMvGlivLk3sk5WBIjpQqhEhjIwSnkjaUHTVSUXG4', []],
     'cmd_cell':      ['1ykQTXA207fqsz3Tc_9tKF1xWN0FkoP0vnzGt3zua8Ek', []],
-    // Location Master (this sheet): new or renamed units and the EEE / AEE / JEE names come from here
+    // Location Master (this sheet): new or renamed units and the ESE / EEE / AEE / JEE names come from here (HRSync.gs keeps them current)
     'master':        ['1SEZbKHGZhO8Yc5A-6wvomph_fbmuagYvLcQhSwDhjXU', ['Circle', 'Division', 'Subdivision', 'Section', 'District']]
   },
   DM_FEEDBACK: ['18aCnpOGBAnBOGtDLhHGS6v4woMWccmTAmvRL7xYVOeg', 'Issues'],

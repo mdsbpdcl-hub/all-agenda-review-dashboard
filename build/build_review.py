@@ -151,6 +151,7 @@ for _f in (os.path.join(BASE, 'data', 'master.json'), os.path.join(BASE, 'fallba
 def _set_off(uid, post, name, mob, status):
     L = OFF[uid]; prev = [o for o in L if o['p'] == post]
     st = (status or '').lower()
+    if re.search(r'vacant', name or '', re.I): st, name = 'vacant', ''          # '— Vacant —' in the master
     if not name and st != 'vacant': return False          # nothing in the master: keep the old lists
     m = re.sub(r'\.0$', '', txt(mob)) or (prev[0]['m'] if prev and name and prev[0]['n'] != 'Vacant' else '')
     for o in prev: L.remove(o)
@@ -158,6 +159,8 @@ def _set_off(uid, post, name, mob, status):
     return True
 MCOUNT = collections.Counter()
 if _MT:
+    for r in _mtab(_MT, 'Circle'):                                  # ESE columns, kept up to date from the HR sheet
+        if r['Master ID'].startswith('CI-') and _set_off(r['Master ID'], 'ESE', r.get('ESE Name'), r.get('ESE Mobile'), r.get('ESE Post Status')): MCOUNT['ESE'] += 1
     for r in _mtab(_MT, 'Division'):
         if r['Master ID'].startswith('DV-') and _set_off(r['Master ID'], 'EEE', r.get('EEE Name'), r.get('EEE Mobile'), 'Filled' if r.get('EEE Name') else ''): MCOUNT['EEE'] += 1
     _gone = lambda r: re.match(r'(Merged into|Closed)', r.get('Status', '') or '')
@@ -387,25 +390,70 @@ finish(a, lambda b: dict(aof=b['om'] / b['tf'] if b.get('tf') else (b['om'] / b[
 
 # ================================================================ 5. Revenue
 a = agenda('revenue', 'Revenue Collection Analytics', 'Revenue Collection Monitoring', '', [
-    dict(k='coll', l='Collection, ₹ lakh', f='dec1', b='high', primary=True),
+    dict(k='tp', l='Collection, % of monthly target', f='pct', b='high', primary=True),
+    dict(k='tpd', l='Collection, % of target due to date', f='pct', b='high'),
+    dict(k='coll', l='Collection, ₹ lakh', f='dec1', b='high'),
+    dict(k='tgt', l='Monthly target, ₹ lakh', f='dec1', b=''),
+    dict(k='gap', l='Target still to collect, ₹ lakh', f='dec1', b='low'),
     dict(k='ass', l='Current assessment, ₹ lakh', f='dec1', b=''),
     dict(k='pay', l='Paying consumers', f='int', b='high'),
     dict(k='act', l='Active consumers', f='int', b=''),
     dict(k='ce', l='Collection, % of current assessment', f='pct', b='high'),
-    dict(k='pp', l='Paying consumers, % of active', f='pct', b='high')], note='Month to date. Sections with assessment under ₹1 lakh are left out of rankings.', key=['coll', 'ass', 'pay', 'act'])
+    dict(k='pp', l='Paying consumers, % of active', f='pct', b='high')],
+    note='Month to date against the monthly collection target. SBPDCL targets are set per division; for its sub-divisions, sections and districts '
+         'the division target is shared in proportion to current assessment. Units with no target are left out of the target rankings.',
+    key=['coll', 'tgt', 'gap', 'tpd', 'ass', 'pay'])
+def _rev_targets():
+    try: return list(rows('revenue.xlsx', 'Monthly_Targets'))           # today's copy (the updater reads this tab too)
+    except KeyError: return list(rows_st('revenue_targets.xlsx', 'Monthly_Targets'))   # copy kept in the repo
+_TGT = _rev_targets()
 for d in ('SBPDCL', 'NBPDCL'):
     allr = list(rows('revenue.xlsx', f'{d}_Sections'))
     last = max(txt(r['Period']) for r in allr if r.get('Period'))
-    a['asof'] = datetime.date.fromisoformat(last[:10]).strftime('%d %b %Y')
+    day0 = datetime.date.fromisoformat(last[:10])
+    a['asof'] = day0.strftime('%d %b %Y')
+    dim = ((day0.replace(day=28) + datetime.timedelta(days=4)).replace(day=1) - datetime.timedelta(days=1)).day
+    share_due = day0.day / dim                                          # part of the month's target due by the data date
+    base = {}
     for r in allr:
         if txt(r['Period']) != last: continue
         cid = tag.circle(d, txt(r['Circle'])); did, _ = tag.division(d, cid, txt(r['Division']))
         se, _ = tag.unit('Section', d, cid, did, txt(r['Section']))
         if not se: UNRES['rev sec'] += 1; continue
-        put(a, 'section', se, dict(ass=num(r['Current Assessment']), coll=num(r['Collection']), act=num(r['Active Consumers']), pay=num(r['Paying Consumers'])))
+        b = base.setdefault(se, collections.Counter())
+        b.update(dict(ass=num(r['Current Assessment']), coll=num(r['Collection']), act=num(r['Active Consumers']), pay=num(r['Paying Consumers'])))
+    # monthly targets for the data month: section targets as they are, larger units shared among their sections by assessment
+    month = last[:7]
+    for t in _TGT:
+        if txt(t.get('DISCOM')) != d or txt(t.get('Month (YYYY-MM)'))[:7] != month: continue
+        amt = num(t.get('Target (Rs Lakh)'))
+        if not amt: continue
+        lvl = txt(t.get('Level'))
+        cid = tag.circle(d, txt(t.get('Circle'))) if t.get('Circle') else None
+        did = tag.division(d, cid, txt(t.get('Division')))[0] if t.get('Division') else None
+        if lvl == 'Section':
+            se, _ = tag.unit('Section', d, cid, did, txt(t.get('Section')))
+            if not se: UNRES['rev target sec'] += 1; continue
+            base.setdefault(se, collections.Counter())['tgt'] += amt
+            continue
+        if lvl == 'Sub Division':
+            sd, _ = tag.unit('Subdivision', d, cid, did, txt(t.get('Sub Division')))
+            under = [se for se in base if sec_par(se) == sd] if sd else []
+        elif lvl == 'Division': under = [se for se in base if sec_div(se) == did] if did else []
+        elif lvl == 'Circle': under = [se for se in base if div_cir(sec_div(se) or '') == cid] if cid else []
+        else: under = []
+        if not under: UNRES[f'rev target {lvl.lower()}'] += 1; continue
+        tot = sum(base[se]['ass'] for se in under)
+        for se in under: base[se]['tgt'] += amt * (base[se]['ass'] / tot if tot else 1 / len(under))
+    for se, b in base.items():
+        if b.get('tgt'): b['tgd'] = b['tgt'] * share_due
+        put(a, 'section', se, b)
+    a['tmonth'] = datetime.date.fromisoformat(month + '-01').strftime('%b %Y')
 rollup(a, 'section', 'subdivision', sec_par); rollup(a, 'section', 'division', sec_div)
 rollup(a, 'division', 'circle', div_cir); rollup(a, 'section', 'district', sec_dist)
-finish(a, lambda b: dict(ce=pct(b['coll'], b['ass']), pp=pct(b['pay'], b['act']), _n=b['ass']))
+finish(a, lambda b: dict(ce=pct(b['coll'], b['ass']), pp=pct(b['pay'], b['act']),
+                         tp=pct(b['coll'], b.get('tgt', 0)), tpd=pct(b['coll'], b.get('tgd', 0)),
+                         gap=max(b.get('tgt', 0) - b['coll'], 0) if b.get('tgt') else None, _n=b.get('tgt', 0)))
 
 # ================================================================ 6. NSC
 a = agenda('nsc', 'NSC and Load Change', 'NSC & Load Change Tracking - Dashboard', '', [
