@@ -40,7 +40,7 @@ const CFG = {
     'electrocution_nb': ['18NNCyYYHjctfGQdnOHNqS2YRPyXx3l7u', 'electrocution_nbpdcl_pendency.json'],
     'pending_issues':   ['1lXrs1mgTX3H16ActomLiiTUJOD4bZ5U5', 'pending_issues_district.json']
   },
-  NEWS_PREPARED_FOLDER: '1aD89nFkBOVVDVPfFLFrg8UdPIu2H17Hi',
+  NEWS_PREPARED_FOLDER: '13IN41kA7xNF7pXeKeKtEhRBEselwOGBh',
   IN_DIR: 'build/data_in/',               // where the inputs are saved in the repo
   NEWS_DIR: 'docs/news/'                  // where the clipping pictures are saved
 };
